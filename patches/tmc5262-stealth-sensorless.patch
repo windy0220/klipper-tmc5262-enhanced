@@ -1,0 +1,41 @@
+--- a/klippy/extras/tmc5262.py
++++ b/klippy/extras/tmc5262.py
+@@ -496,12 +496,24 @@
+         self.get_status = cmdhelper.get_status
+ 
+         tmc.TMCWaveTableHelper(config, self.mcu_tmc)
++        tmc.TMCStealthchopHelper(config, self.mcu_tmc)
+         self.fields.set_config_field(config, "offset_sin90", 0)
+-        self.fields.set_field("en_pwm_mode", 0)
+-        self.fields.set_field("tpwmthrs", 0)
+         self.fields.set_field("tcoolthrs", 0)
+         self.fields.set_field("thigh", 0)
+         self.fields.registers["DO_CONF"] = 0
++        # Sensorless homing: TMC5262 routes stall through DO_CONF.do0_stall
++        # / do1_stall (datasheet pg 140), unlike GCONF.diag*_stall on older
++        # chips. Prime do0_invpp / do1_invpp = 1 (chip-default active-low)
++        # so the homing handler's stall-bit writes don't clear them.
++        virtual_pin_helper = tmc.TMCVirtualPinHelper(config, self.mcu_tmc)
++        if config.get("diag0_pin", None) is not None:
++            virtual_pin_helper.diag_pin = config.get("diag0_pin")
++            virtual_pin_helper.diag_pin_field = "do0_stall"
++        elif config.get("diag1_pin", None) is not None:
++            virtual_pin_helper.diag_pin = config.get("diag1_pin")
++            virtual_pin_helper.diag_pin_field = "do1_stall"
++        self.fields.set_field("do0_invpp", 1)
++        self.fields.set_field("do1_invpp", 1)
+         self.fields.registers["DO_SCOPE_CONF"] = 0
+ 
+         set_config_field = self.fields.set_config_field
+@@ -519,9 +531,9 @@
+         set_config_field(config, "disfdcc", 0)
+         set_config_field(config, "chm", 0)
+         set_config_field(config, "tbl", 2)
++        self.fields.registers["COOLCONF"] = 0
++        set_config_field(config, "sgt", 0)
+         set_config_field(config, "tpfd", 4)
+-
+-        self.fields.registers["COOLCONF"] = 0
+ 
+         set_config_field(config, "iholddelay", 7)
+         set_config_field(config, "irundelay", 4)
